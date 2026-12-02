@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>節拍器小挑戰</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;800&family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a game, punchy and playful but tidy
+   IDEA a red sparkle snare kit with a row of beat lights, like a drum machine step sequencer
+   PICTURE the large snare drumhead you hit, plus the step row (heard beats, silent beats, the target)
+   COLOUR red shell ground, drumhead off-white cards, yellow for lit beats / target; oxblood at night
+   TYPE Archivo 800 for numbers + Noto Sans TC
+   LAYOUT laptop: title+stats row, step row full width, drum left & result card right; phone: stacked title, steps, drum, result */
+:root{color-scheme:light dark;--bg:light-dark(#d43a2c,#260a09);--bg2:light-dark(#b82d21,#3a100e);--ink:#fff7ec;--card:light-dark(#fbf6ec,#3d1513);--cink:light-dark(#2a1a16,#fbeee4);--mut:light-dark(#6f5a53,#cfaea4);--line:light-dark(#e3d8c8,#5a2522);--yel:#ffd23f;--ok:light-dark(#1f8a4c,#5fd08e);--bad:light-dark(#c0392b,#ff8a7a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+.wrap{max-width:1180px;margin:0 auto;padding:clamp(18px,3vw,36px) max(4vw,16px) 40px}
+.num{font-family:Archivo,"Noto Sans TC",sans-serif;font-weight:800;font-variant-numeric:tabular-nums}
+header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px 24px;margin-bottom:18px}
+h1{font-size:clamp(32px,5vw,46px);line-height:1.05;letter-spacing:-.02em;margin:0;font-weight:900}
+.sub{margin:6px 0 0;opacity:.9;font-size:15px}
+.stats{display:flex;flex-wrap:wrap;gap:8px}
+.stat{background:var(--bg2);border-radius:12px;padding:6px 14px;min-width:84px}
+.stat small{display:block;font-size:13px;opacity:.85}
+.stat b{font-size:24px;line-height:1.1;white-space:nowrap}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+.seg{display:inline-flex;background:var(--bg2);border-radius:999px;padding:4px}
+.seg button{border:0;background:none;color:var(--ink);font:inherit;font-weight:700;padding:0 16px;min-height:40px;border-radius:999px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:#8e1f15}
+.chk{display:inline-flex;align-items:center;gap:8px;font-size:15px;min-height:44px;cursor:pointer}
+.chk input{width:20px;height:20px;accent-color:var(--yel)}
+.lane{background:var(--bg2);border-radius:18px;padding:16px;margin-bottom:18px}
+.lanehead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 16px;margin-bottom:12px;font-size:15px}
+.lanehead .num{font-size:20px}
+.cells{display:flex;flex-wrap:wrap;gap:8px}
+.cell{width:46px;height:56px;border-radius:10px;display:grid;place-items:center;font:800 17px Archivo,sans-serif;border:2px solid rgba(255,247,236,.55);color:var(--ink);transition:transform .08s,background .08s}
+.cell.base{background:rgba(255,247,236,.16)}
+.cell.gap{border-style:dashed;border-color:rgba(255,247,236,.35);color:rgba(255,247,236,.6)}
+.cell.bar1{border-color:var(--ink)}
+.cell.on{background:var(--yel);color:#3a2300;border-color:var(--yel);transform:scale(1.08)}
+.cell.target{border:3px solid var(--yel);color:var(--yel);background:rgba(255,210,63,.12)}
+.cell.target.on{background:var(--yel);color:#3a2300}
+.cell.hit{box-shadow:0 0 0 3px var(--ink)}
+.play{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:stretch}
+.drumbox{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:8px 0}
+#pad{width:clamp(230px,34vw,340px);aspect-ratio:1;border:0;padding:0;background:none;cursor:pointer;touch-action:manipulation;border-radius:50%;position:relative}
+#pad svg{width:100%;height:100%;display:block;transition:transform .06s}
+#pad.hitfx svg{transform:scale(.965)}
+#pad:focus-visible{outline:4px solid var(--yel);outline-offset:6px}
+#pad .msg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:#2a1a16;font-weight:900;font-size:clamp(17px,2.2vw,21px);line-height:1.25;pointer-events:none;padding:0 22%;white-space:pre-line}
+.btn{font:inherit;font-weight:800;font-size:17px;min-height:48px;padding:0 26px;border-radius:999px;border:0;background:var(--yel);color:#3a2300;cursor:pointer}
+.btn:disabled{opacity:.5;cursor:default}
+.btn:focus-visible,.seg button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.hint{font-size:14px;opacity:.9;text-align:center;margin:0}
+.card{background:var(--card);color:var(--cink);border-radius:18px;padding:20px;display:flex;flex-direction:column;gap:14px}
+.card h2{margin:0;font-size:20px;line-height:1.2}
+.big{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px}
+.big .num{font-size:clamp(40px,6vw,60px);line-height:1}
+.grade{font-weight:900;font-size:22px}
+.mut{color:var(--mut);font-size:14px}
+.gauge{position:relative;height:54px;margin:6px 0 22px}
+.gauge .track{position:absolute;left:0;right:0;top:20px;height:14px;border-radius:7px;background:linear-gradient(90deg,var(--line),color-mix(in srgb,var(--ok) 35%,var(--line)) 42%,var(--ok) 50%,color-mix(in srgb,var(--ok) 35%,var(--line)) 58%,var(--line))}
+.gauge .mid{position:absolute;left:50%;top:10px;width:2px;height:34px;background:var(--cink);transform:translateX(-1px)}
+.gauge .mk{position:absolute;top:13px;width:28px;height:28px;margin-left:-14px;border-radius:50%;background:#d43a2c;border:3px solid var(--card);box-shadow:0 0 0 2px #d43a2c;transition:left .35s cubic-bezier(.2,.8,.2,1)}
+.gauge .lab{position:absolute;top:44px;font-size:13px;color:var(--mut);white-space:nowrap}
+.hist{width:100%;border-collapse:collapse;font-size:15px}
+.hist th{font-weight:700;color:var(--mut);text-align:right;padding:6px 6px;border-bottom:1px solid var(--line);font-size:13px}
+.hist td{text-align:right;padding:6px 6px;border-bottom:1px solid var(--line);white-space:nowrap;font-variant-numeric:tabular-nums}
+.hist th:first-child,.hist td:first-child{text-align:left}
+.late{color:var(--bad)}.early{color:#2b6fd6}
+:root[data-theme=dark] .early{color:#8fb8ff}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .early{color:#8fb8ff}}
+.foot{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;margin-top:18px;font-size:14px}
+.foot label{display:inline-flex;align-items:center;gap:8px}
+.foot input{font:16px Archivo,sans-serif;width:90px;min-height:40px;padding:4px 8px;border-radius:8px;border:2px solid rgba(255,247,236,.6);background:var(--bg2);color:var(--ink)}
+.stages{list-style:none;margin:0 0 14px;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;counter-reset:st}
+.stages li{position:relative;background:var(--bg2);border-radius:14px;padding:10px 12px;min-height:72px;border:2px solid transparent}
+.stages li b{display:block;font-size:15px}
+.stages li span{font-size:13px;opacity:.85;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stages li .num{font-size:22px;line-height:1.1;opacity:1}
+.stages li.cur{border-color:var(--yel)}
+.stages li.cur b{color:var(--yel)}
+.stages li.lock{opacity:.55}
+.stages li.done{background:var(--ink);color:#8e1f15}
+.over{display:none;background:var(--yel);color:#3a2300;border-radius:14px;padding:16px}
+.over.show{display:block}
+.over .tot{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px}
+.over .tot .num{font-size:clamp(44px,7vw,64px);line-height:1}
+.over .rank{font:800 40px Archivo,sans-serif;line-height:1}
+.over p{margin:6px 0 0;font-weight:700}
+@media(max-width:600px){.stages{gap:5px}.stages li{padding:8px 6px;min-height:62px}.stages li span:not(.num){display:none}}
+@media(max-width:720px){.play{grid-template-columns:minmax(0,1fr)}.cell{width:38px;height:48px;font-size:15px}.cells{gap:6px}}
+@media(prefers-reduced-motion:reduce){.cell,#pad svg,.gauge .mk{transition:none}.cell.on{transform:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>節拍器小挑戰</h1>
+      <p class="sub">聽前面的拍子，數過安靜的空白，在第 n 拍準時敲下鼓。</p>
+    </div>
+    <div class="stats">
+      <div class="stat"><small>關卡</small><b class="num" id="sRound">1 / 5</b></div>
+      <div class="stat"><small>總分</small><b class="num" id="sTotal">0</b></div>
+      <div class="stat"><small>最佳</small><b class="num" id="sBest">–</b></div>
+    </div>
+  </header>
+
+  <div class="bar">
+    <div class="seg" role="group" aria-label="模式">
+      <button data-d="easy" aria-pressed="false">簡單</button>
+      <button data-d="normal" aria-pressed="true">普通</button>
+      <button data-d="hard" aria-pressed="false">困難</button>
+    </div>
+    <label class="chk"><input type="checkbox" id="practice"> 練習模式（空白拍也亮燈）</label>
+  </div>
+
+  <ol class="stages" id="stages"></ol>
+
+  <section class="lane" aria-live="polite">
+    <div class="lanehead">
+      <span>速度 <b class="num" id="lBpm">–</b> BPM · 拍號 <b class="num" id="lMeter">–</b></span>
+      <span>先聽 <b class="num" id="lBase">–</b> 拍，在第 <b class="num" id="lTarget" style="color:var(--yel)">–</b> 拍敲下</span>
+    </div>
+    <div class="cells" id="cells"></div>
+  </section>
+
+  <section class="play">
+    <div class="drumbox">
+      <button id="pad" aria-label="敲鼓">
+        <svg viewBox="0 0 200 200" aria-hidden="true" id="drum"></svg>
+        <span class="msg" id="padMsg">按「開始」</span>
+      </button>
+      <button class="btn" id="go">開始</button>
+      <p class="hint">敲鼓：點鼓面、空白鍵或 J / F 鍵。下一關：Enter。切換模式會重新闖關。</p>
+    </div>
+
+    <div class="card">
+      <h2 id="rTitle">上一拍的結果</h2>
+      <div class="big"><span class="num" id="rMs">–</span><span class="grade" id="rGrade">還沒開始</span></div>
+      <div class="mut" id="rDetail">誤差以毫秒顯示，負數是太早、正數是太晚。半拍以外就沒有分數。</div>
+      <div class="gauge" aria-hidden="true">
+        <div class="track"></div><div class="mid"></div>
+        <div class="mk" id="mk" style="left:50%;opacity:0"></div>
+        <span class="lab" style="left:0">早半拍</span>
+        <span class="lab" style="left:50%;transform:translateX(-50%)">正中</span>
+        <span class="lab" style="right:0">晚半拍</span>
+      </div>
+      <div style="overflow-x:auto">
+        <table class="hist">
+          <thead><tr><th>關卡</th><th>BPM</th><th>目標拍</th><th>誤差</th><th>得分</th></tr></thead>
+          <tbody id="hist"><tr><td colspan="5" class="mut" style="text-align:left">每一關的成績會列在這裡。</td></tr></tbody>
+        </table>
+      </div>
+      <div class="over" id="over" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <div class="foot">
+    <label>延遲校正 <input type="number" id="calib" step="5" value="0"> ms</label>
+    <span>藍牙耳機若總是「太晚」，把這個數字調大（例如 150）。</span>
+  </div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const ROUNDS=5;
+/* each mode ramps over 5 stages: silent gap grows, tempo range widens, odd meters appear */
+const DIFF={
+  easy:{name:'簡單',bpm0:[80,100],bpm1:[70,120],meters:[4],gap0:[2,3],gap1:[5,7]},
+  normal:{name:'普通',bpm0:[80,110],bpm1:[60,150],meters:[3,4],gap0:[4,5],gap1:[9,12]},
+  hard:{name:'困難',bpm0:[70,130],bpm1:[50,180],meters:[3,4,5],gap0:[7,9],gap1:[14,18]}
+};
+const lerp=(a,b,f)=>Math.round(a+(b-a)*f);
+const RANKS=[[450,'S','節奏大師，心裡住著一台節拍器。'],[380,'A','很穩，偶爾小小飄移。'],[280,'B','拍子大致抓得住，空白長了會跑。'],[180,'C','再多聽幾次底拍，數清楚再敲。'],[0,'D','先開練習模式，跟著燈數拍子。']];
+let NX=null,ctx=null,state={diff:'normal',round:1,total:0,history:[]},R=null,raf=0;
+const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+
+/* drum head drawing */
+{
+  let lugs='';
+  for(let i=0;i<10;i++){const a=i/10*Math.PI*2,x=100+93*Math.cos(a),y=100+93*Math.sin(a);lugs+=`<rect x="${x-4}" y="${y-6}" width="8" height="12" rx="2" fill="#c9ccd1" stroke="#7d8189" stroke-width="1" transform="rotate(${a*180/Math.PI+90} ${x} ${y})"/>`}
+  $('drum').innerHTML=`<defs><radialGradient id="hd" cx=".38" cy=".32" r=".8"><stop offset="0" stop-color="#fffdf7"/><stop offset=".7" stop-color="#f1eadb"/><stop offset="1" stop-color="#dcd1bd"/></radialGradient>
+  <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f5f7"/><stop offset=".5" stop-color="#9da2aa"/><stop offset="1" stop-color="#e4e6ea"/></linearGradient>
+  <radialGradient id="sh" cx=".5" cy=".5" r=".5"><stop offset=".85" stop-color="#000" stop-opacity=".28"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs>
+  <circle cx="103" cy="106" r="99" fill="url(#sh)"/>
+  <circle cx="100" cy="100" r="96" fill="#8e1f15"/>${lugs}
+  <circle cx="100" cy="100" r="86" fill="url(#rim)"/>
+  <circle cx="100" cy="100" r="80" fill="url(#hd)" stroke="#b9ad97" stroke-width="1"/>
+  <circle cx="100" cy="100" r="66" fill="none" stroke="#e6dcc8" stroke-width="1"/>
+  <circle id="ripple" cx="100" cy="100" r="10" fill="none" stroke="#ffd23f" stroke-width="0" opacity="0"/>`;
+}
+
+function audio(){
+  if(!ctx){const A=window.AudioContext||window.webkitAudioContext;ctx=new A({latencyHint:'interactive'})}
+  if(ctx.state==='suspended')ctx.resume();
+  return ctx;
+}
+function click(t,accent,kind){
+  const o=ctx.createOscillator(),g=ctx.createGain();
+  o.type=kind==='ref'?'triangle':'square';
+  o.frequency.value=kind==='ref'?660:accent?1600:1000;
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(kind==='ref'?0.5:accent?0.45:0.28,t+0.002);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+(kind==='ref'?0.15:0.06));
+  o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+0.2);
+}
+function thump(){
+  const t=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain();
+  o.frequency.setValueAtTime(180,t);o.frequency.exponentialRampToValueAtTime(60,t+0.12);
+  g.gain.setValueAtTime(0.6,t);g.gain.exponentialRampToValueAtTime(0.0001,t+0.18);
+  o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+0.2);
+}
+/* the context time being heard right now (or at a past performance timestamp) */
+function heardTime(perf){
+  if(ctx.getOutputTimestamp){const o=ctx.getOutputTimestamp();if(o.contextTime>0&&o.performanceTime>0)return o.contextTime+(perf-o.performanceTime)/1000}
+  return ctx.currentTime-(ctx.outputLatency||ctx.baseLatency||0);
+}
+
+function newRound(){
+  const d=DIFF[state.diff],f=(Math.min(state.round,ROUNDS)-1)/(ROUNDS-1);
+  const meter=state.round===1?4:pick(d.meters);
+  const bpm=rnd(lerp(d.bpm0[0],d.bpm1[0],f),lerp(d.bpm0[1],d.bpm1[1],f));
+  const gmin=lerp(d.gap0[0],d.gap1[0],f),gmax=lerp(d.gap0[1],d.gap1[1],f);
+  const base=meter===3?6:meter===5?5:4;
+  const n=base+rnd(gmin,gmax);
+  return {bpm,meter,base,n,iv:60/bpm,t0:0,phase:'ready',tap:null};
+}
+function renderLane(){
+  $('lBpm').textContent=R.bpm;$('lMeter').textContent=R.meter+'/4';
+  $('lBase').textContent=R.base;$('lTarget').textContent=R.n;
+  let h='';
+  for(let i=1;i<=R.n;i++){
+    const cls=['cell',i<=R.base?'base':'gap',(i-1)%R.meter===0?'bar1':'',i===R.n?'target':''].join(' ');
+    h+=`<div class="${cls}" id="c${i}">${i===R.n||i<=R.base?i:'·'}</div>`;
+  }
+  $('cells').innerHTML=h;
+}
+function renderStats(){
+  $('sRound').textContent=Math.min(state.round,ROUNDS)+' / '+ROUNDS;
+  $('sTotal').textContent=state.total;
+  const b=store.get('dc-best-'+state.diff,null);$('sBest').textContent=b==null?'–':b;
+  for(const b of document.querySelectorAll('.seg button'))b.setAttribute('aria-pressed',b.dataset.d===state.diff);
+  let h='';
+  for(let i=1;i<=ROUNDS;i++){
+    const r=state.history[i-1],cur=!r&&i===state.round,P=NX||R;
+    h+=`<li class="${r?'done':cur?'cur':'lock'}"><b>第 ${i} 關</b>${r?`<span class="num">${r.pts}</span>`:cur&&P?`<span>${P.bpm} BPM · 第 ${P.n} 拍</span>`:`<span>${['暖身','入門','加長','變速','魔王'][i-1]}</span>`}</li>`;
+  }
+  $('stages').innerHTML=h;
+}
+function renderOver(){
+  const best=store.get('dc-best-'+state.diff,null),[,rk,msg]=RANKS.find(r=>state.total>=r[0]);
+  $('over').innerHTML=`<b>${DIFF[state.diff].name}模式 · 闖關完成</b><div class="tot"><span class="num">${state.total}</span><span>/ ${ROUNDS*100} 分</span><span class="rank">${rk}</span></div><p>${msg}${state.newBest?' 新紀錄！':best!=null?' 最佳 '+best+' 分。':''}</p>`;
+  $('over').classList.add('show');
+}
+function renderHist(){
+  $('hist').innerHTML=state.history.length?state.history.map((h,i)=>`<tr><td>${i+1}</td><td>${h.bpm}</td><td>第 ${h.n} 拍</td><td class="${h.ms==null?'':h.ms<0?'early':'late'}">${h.ms==null?'沒敲':(h.ms>0?'+':'')+h.ms+' ms'}</td><td><b>${h.pts}</b></td></tr>`).join(''):'<tr><td colspan="5" class="mut" style="text-align:left">每一關的成績會列在這裡。</td></tr>';
+}
+
+function start(){
+  if(state.round>ROUNDS){state.round=1;state.total=0;state.history=[];state.newBest=false;renderHist();$('over').classList.remove('show');R=null;NX=null}
+  audio();
+  R=NX||(R&&R.phase==='ready'?R:newRound());NX=null;
+  renderLane();renderStats();
+  R.t0=ctx.currentTime+0.7;
+  for(let i=1;i<=R.base;i++)click(R.t0+(i-1)*R.iv,(i-1)%R.meter===0);
+  R.phase='listen';
+  $('go').disabled=true;$('padMsg').textContent='仔細聽…';
+  cancelAnimationFrame(raf);raf=requestAnimationFrame(loop);
+}
+function beatT(i){return R.t0+(i-1)*R.iv}
+function loop(){
+  if(!R)return;
+  const now=heardTime(performance.now()),prac=$('practice').checked;
+  for(let i=1;i<=R.n;i++){
+    const t=beatT(i),on=now>=t&&now<t+Math.min(0.12,R.iv*0.4);
+    const show=i<=R.base||prac||(R.phase==='done'&&i===R.n);
+    $('c'+i).classList.toggle('on',on&&show);
+  }
+  if(R.phase==='listen'&&now>beatT(R.base)+R.iv*0.4){R.phase='wait';$('padMsg').textContent='數拍子…\n在第 '+R.n+' 拍敲！'}
+  if(R.phase==='wait'&&now>beatT(R.n)+Math.max(R.iv*1.5,0.8))finish(null);
+  if(R.phase!=='idle')raf=requestAnimationFrame(loop);
+}
+function hit(perf){
+  if(!ctx)return;
+  thump();
+  const pad=$('pad');pad.classList.remove('hitfx');void pad.offsetWidth;pad.classList.add('hitfx');
+  const rp=$('ripple');
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&rp.animate)rp.animate([{r:10,strokeWidth:8,opacity:.9},{r:78,strokeWidth:1,opacity:0}],{duration:380,easing:'ease-out'});
+  if(!R||R.phase!=='wait')return;
+  const calib=(+$('calib').value||0)/1000;
+  const t=heardTime(perf)-calib;
+  const tgt=beatT(R.n);
+  if(tgt>ctx.currentTime+0.02)click(tgt,false,'ref');
+  finish(t-tgt);
+}
+function finish(dt){
+  R.phase='done';
+  const half=R.iv/2,ms=dt==null?null:Math.round(dt*1000);
+  const r=dt==null?1:Math.abs(dt)/half;
+  const pts=Math.round(100*Math.max(0,1-r)**1.3);
+  const a=ms==null?Infinity:Math.abs(ms);
+  const grade=ms==null?'沒有敲到':a<=20?'完美！':a<=50?'很準':a<=100?'不錯':r<1?(ms<0?'太早了':'太晚了'):'差了半拍以上';
+  state.total+=pts;state.history.push({bpm:R.bpm,n:R.n,ms,pts});
+  $('rTitle').textContent='第 '+state.round+' 關 · '+R.bpm+' BPM · 第 '+R.n+' 拍';
+  $('rMs').textContent=ms==null?'–':(ms>0?'+':'')+ms+' ms';
+  $('rGrade').textContent=grade+'  +'+pts;
+  $('rGrade').style.color=pts>=70?'var(--ok)':pts>=30?'inherit':'var(--bad)';
+  const beats=dt==null?0:dt/R.iv;
+  $('rDetail').textContent=ms==null?'目標時間過了還沒敲。下一關跟著心裡的拍子數下去。':
+    `${ms<0?'早':'晚'}了 ${Math.abs(beats).toFixed(2)} 拍（一拍是 ${Math.round(R.iv*1000)} ms）。${ms<0?'你的內在節拍偏快，空白時慢一點數。':ms>0?'你的內在節拍偏慢，空白時別拖。':''}`;
+  const mk=$('mk');mk.style.opacity=dt==null?0:1;mk.style.left=(50+Math.max(-1,Math.min(1,dt==null?0:dt/half))*50)+'%';
+  const hc=$('c'+R.n);if(hc)hc.classList.add('hit');
+  for(let i=R.base+1;i<R.n;i++)$('c'+i).textContent=i;
+  renderHist();
+  state.round++;
+  if(state.round>ROUNDS){
+    const best=store.get('dc-best-'+state.diff,null),nb=best==null||state.total>best;
+    if(nb)store.set('dc-best-'+state.diff,state.total);
+    state.newBest=nb;renderOver();
+    $('go').textContent='再玩一次';$('padMsg').textContent=state.total+' 分';
+  }else{$('go').textContent='下一關';$('padMsg').textContent=pts>=70?'漂亮！':'再來';}
+  $('go').disabled=false;
+  renderStats();
+  NX=state.round<=ROUNDS?newRound():null;renderStats();
+  setTimeout(()=>{if(R&&R.phase==='done'){R.phase='idle'}},800);
+}
+
+$('pad').addEventListener('pointerdown',e=>{e.preventDefault();audio();hit(e.timeStamp)});
+$('pad').addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter')e.preventDefault()});
+$('go').addEventListener('click',start);
+document.addEventListener('keydown',e=>{
+  if(e.repeat||e.target.tagName==='INPUT')return;
+  if(e.code==='Space'||e.code==='KeyJ'||e.code==='KeyF'){e.preventDefault();audio();hit(e.timeStamp)}
+  else if(e.key==='Enter'&&!$('go').disabled){e.preventDefault();start()}
+});
+for(const b of document.querySelectorAll('.seg button'))b.addEventListener('click',()=>{
+  if(R&&(R.phase==='listen'||R.phase==='wait'))return;
+  state.diff=b.dataset.d;state.round=1;state.total=0;state.history=[];state.newBest=false;NX=null;renderHist();$('over').classList.remove('show');$('go').textContent='開始';
+  R=newRound();renderLane();renderStats();
+});
+$('calib').value=store.get('dc-calib',0);
+$('calib').addEventListener('change',()=>store.set('dc-calib',+$('calib').value||0));
+
+function boot(d){
+  if(d&&d.history){state=Object.assign(state,d);renderHist();if(state.round>1&&state.round<=ROUNDS)$('go').textContent='下一關';if(state.round>ROUNDS){renderOver();$('go').textContent='再玩一次'}}
+  R=newRound();renderLane();renderStats();
+}
+window.claude?.hot?.snapshot?.(()=>state);
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>

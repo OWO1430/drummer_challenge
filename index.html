@@ -46,6 +46,16 @@ h1{font-size:clamp(32px,5vw,46px);line-height:1.05;letter-spacing:-.02em;margin:
 .cell.target{border:3px solid var(--yel);color:var(--yel);background:rgba(255,210,63,.12)}
 .cell.target.on{background:var(--yel);color:#3a2300}
 .cell.hit{box-shadow:0 0 0 3px var(--ink)}
+.cell small{display:block;font:800 11px Archivo,sans-serif;line-height:1;text-align:center}
+.cell.rok,.cell.rearly,.cell.rlate,.cell.rmiss{align-content:center;gap:2px;line-height:1.1}
+.cell.rok{background:#1f8a4c;border-color:#1f8a4c;color:#fff}
+.cell.rearly{background:#2b6fd6;border-color:#2b6fd6;color:#fff}
+.cell.rlate{background:#3a0d08;border-color:#3a0d08;color:#fff}
+.cell.rmiss{color:rgba(255,247,236,.6)}
+.cell.target.rok,.cell.target.rearly,.cell.target.rlate{border-color:var(--yel)}
+.legend{display:none;flex-wrap:wrap;gap:6px 16px;margin-top:12px;font-size:14px}
+.legend.show{display:flex}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:6px}
 .play{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:stretch}
 .drumbox{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:8px 0}
 #pad{width:clamp(230px,34vw,340px);aspect-ratio:1;border:0;padding:0;background:none;cursor:pointer;touch-action:manipulation;border-radius:50%;position:relative}
@@ -103,7 +113,7 @@ h1{font-size:clamp(32px,5vw,46px);line-height:1.05;letter-spacing:-.02em;margin:
   <header>
     <div>
       <h1>節拍器小挑戰</h1>
-      <p class="sub">聽前面的拍子，數過安靜的空白，在第 n 拍準時敲下鼓。</p>
+      <p class="sub" id="sub"></p>
     </div>
     <div class="stats">
       <div class="stat"><small>關卡</small><b class="num" id="sRound">1 / 5</b></div>
@@ -113,7 +123,11 @@ h1{font-size:clamp(32px,5vw,46px);line-height:1.05;letter-spacing:-.02em;margin:
   </header>
 
   <div class="bar">
-    <div class="seg" role="group" aria-label="模式">
+    <div class="seg" role="group" aria-label="玩法">
+      <button data-m="single" aria-pressed="true">單拍挑戰</button>
+      <button data-m="cont" aria-pressed="false">接拍模式</button>
+    </div>
+    <div class="seg" role="group" aria-label="難度">
       <button data-d="easy" aria-pressed="false">簡單</button>
       <button data-d="normal" aria-pressed="true">普通</button>
       <button data-d="hard" aria-pressed="false">困難</button>
@@ -126,9 +140,10 @@ h1{font-size:clamp(32px,5vw,46px);line-height:1.05;letter-spacing:-.02em;margin:
   <section class="lane" aria-live="polite">
     <div class="lanehead">
       <span>速度 <b class="num" id="lBpm">–</b> BPM · 拍號 <b class="num" id="lMeter">–</b></span>
-      <span>先聽 <b class="num" id="lBase">–</b> 拍，在第 <b class="num" id="lTarget" style="color:var(--yel)">–</b> 拍敲下</span>
+      <span id="lGoal"></span>
     </div>
     <div class="cells" id="cells"></div>
+    <div class="legend" id="legend"><span><i style="background:#1f8a4c"></i>準（±40 ms 內）</span><span><i style="background:#2b6fd6"></i>太早</span><span><i style="background:#3a0d08"></i>太晚</span><span>× 沒敲到</span><span>黃框＝節拍回來的拍子</span></div>
   </section>
 
   <section class="play">
@@ -138,13 +153,13 @@ h1{font-size:clamp(32px,5vw,46px);line-height:1.05;letter-spacing:-.02em;margin:
         <span class="msg" id="padMsg">按「開始」</span>
       </button>
       <button class="btn" id="go">開始</button>
-      <p class="hint">敲鼓：點鼓面、空白鍵或 J / F 鍵。下一關：Enter。切換模式會重新闖關。</p>
+      <p class="hint">敲鼓：點鼓面、空白鍵或 J / F 鍵。開始／下一關：空白鍵或 Enter。切換玩法或難度會重新闖關。</p>
     </div>
 
     <div class="card">
       <h2 id="rTitle">上一拍的結果</h2>
       <div class="big"><span class="num" id="rMs">–</span><span class="grade" id="rGrade">還沒開始</span></div>
-      <div class="mut" id="rDetail">誤差以毫秒顯示，負數是太早、正數是太晚。半拍以外就沒有分數。</div>
+      <div class="mut" id="rDetail"></div>
       <div class="gauge" aria-hidden="true">
         <div class="track"></div><div class="mid"></div>
         <div class="mk" id="mk" style="left:50%;opacity:0"></div>
@@ -154,7 +169,7 @@ h1{font-size:clamp(32px,5vw,46px);line-height:1.05;letter-spacing:-.02em;margin:
       </div>
       <div style="overflow-x:auto">
         <table class="hist">
-          <thead><tr><th>關卡</th><th>BPM</th><th>目標拍</th><th>誤差</th><th>得分</th></tr></thead>
+          <thead><tr><th>關卡</th><th>BPM</th><th id="hCol">目標拍</th><th>誤差</th><th>得分</th></tr></thead>
           <tbody id="hist"><tr><td colspan="5" class="mut" style="text-align:left">每一關的成績會列在這裡。</td></tr></tbody>
         </table>
       </div>
@@ -172,18 +187,28 @@ h1{font-size:clamp(32px,5vw,46px);line-height:1.05;letter-spacing:-.02em;margin:
 {
 const $=id=>document.getElementById(id);
 const ROUNDS=5;
-/* each mode ramps over 5 stages: silent gap grows, tempo range widens, odd meters appear */
+/* each difficulty ramps over 5 stages: silent gap grows, tempo range widens, odd meters appear.
+   gap0/gap1 = single-tap mode, cgap0/cgap1 = keep-going (接拍) mode */
 const DIFF={
-  easy:{name:'簡單',bpm0:[80,100],bpm1:[70,120],meters:[4],gap0:[2,3],gap1:[5,7]},
-  normal:{name:'普通',bpm0:[80,110],bpm1:[60,150],meters:[3,4],gap0:[4,5],gap1:[9,12]},
-  hard:{name:'困難',bpm0:[70,130],bpm1:[50,180],meters:[3,4,5],gap0:[7,9],gap1:[14,18]}
+  easy:{name:'簡單',bpm0:[80,100],bpm1:[70,120],meters:[4],gap0:[2,3],gap1:[5,7],cgap0:[3,4],cgap1:[6,8]},
+  normal:{name:'普通',bpm0:[80,110],bpm1:[60,150],meters:[3,4],gap0:[4,5],gap1:[9,12],cgap0:[4,6],cgap1:[10,14]},
+  hard:{name:'困難',bpm0:[70,130],bpm1:[50,180],meters:[3,4,5],gap0:[7,9],gap1:[14,18],cgap0:[8,10],cgap1:[16,22]}
 };
+const MODES={
+  single:{name:'單拍挑戰',sub:'聽前面的拍子，數過安靜的空白，在第 n 拍準時敲下鼓。',best:'dc-best-',
+    detail:'誤差以毫秒顯示，負數是太早、正數是太晚。半拍以外就沒有分數。'},
+  cont:{name:'接拍模式',sub:'跟著節拍器一起打，節拍會突然消失，繼續打下去，看節拍回來時你接不接得上。',best:'dc-best-cont-',
+    detail:'每一拍都要打。分數一半看空白中每拍穩不穩，一半看節拍回來的第一拍準不準。'}
+};
+const BACK=4; /* audible beats after the silent gap in 接拍模式 */
 const lerp=(a,b,f)=>Math.round(a+(b-a)*f);
 const RANKS=[[450,'S','節奏大師，心裡住著一台節拍器。'],[380,'A','很穩，偶爾小小飄移。'],[280,'B','拍子大致抓得住，空白長了會跑。'],[180,'C','再多聽幾次底拍，數清楚再敲。'],[0,'D','先開練習模式，跟著燈數拍子。']];
-let NX=null,ctx=null,state={diff:'normal',round:1,total:0,history:[]},R=null,raf=0;
+let NX=null,ctx=null,state={mode:'single',diff:'normal',round:1,total:0,history:[]},R=null,raf=0;
 const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
 const pick=a=>a[Math.floor(Math.random()*a.length)];
+const bestKey=()=>MODES[state.mode].best+state.diff;
+const sgn=ms=>(ms>0?'+':'')+ms;
 
 /* drum head drawing */
 {
@@ -205,12 +230,13 @@ function audio(){
   if(ctx.state==='suspended')ctx.resume();
   return ctx;
 }
-function click(t,accent,kind){
+/* every metronome click is the same: no accent on the downbeat */
+function click(t,kind){
   const o=ctx.createOscillator(),g=ctx.createGain();
   o.type=kind==='ref'?'triangle':'square';
-  o.frequency.value=kind==='ref'?660:accent?1600:1000;
+  o.frequency.value=kind==='ref'?660:1000;
   g.gain.setValueAtTime(0.0001,t);
-  g.gain.exponentialRampToValueAtTime(kind==='ref'?0.5:accent?0.45:0.28,t+0.002);
+  g.gain.exponentialRampToValueAtTime(kind==='ref'?0.5:0.3,t+0.002);
   g.gain.exponentialRampToValueAtTime(0.0001,t+(kind==='ref'?0.15:0.06));
   o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+0.2);
 }
@@ -230,40 +256,56 @@ function newRound(){
   const d=DIFF[state.diff],f=(Math.min(state.round,ROUNDS)-1)/(ROUNDS-1);
   const meter=state.round===1?4:pick(d.meters);
   const bpm=rnd(lerp(d.bpm0[0],d.bpm1[0],f),lerp(d.bpm0[1],d.bpm1[1],f));
+  if(state.mode==='cont'){
+    const base=meter*2,gap=rnd(lerp(d.cgap0[0],d.cgap1[0],f),lerp(d.cgap0[1],d.cgap1[1],f));
+    return {kind:'cont',bpm,meter,base,gap,ret:base+gap+1,n:base+gap+BACK,iv:60/bpm,t0:0,phase:'ready',err:{}};
+  }
   const gmin=lerp(d.gap0[0],d.gap1[0],f),gmax=lerp(d.gap0[1],d.gap1[1],f);
   const base=meter===3?6:meter===5?5:4;
   const n=base+rnd(gmin,gmax);
-  return {bpm,meter,base,n,iv:60/bpm,t0:0,phase:'ready',tap:null};
+  return {kind:'single',bpm,meter,base,n,iv:60/bpm,t0:0,phase:'ready',tap:null};
 }
 function renderLane(){
   $('lBpm').textContent=R.bpm;$('lMeter').textContent=R.meter+'/4';
-  $('lBase').textContent=R.base;$('lTarget').textContent=R.n;
+  $('lGoal').innerHTML=R.kind==='cont'
+    ?`跟打 <b class="num">${R.base}</b> 拍 · 消失 <b class="num" style="color:var(--yel)">${R.gap}</b> 拍 · 回來 <b class="num">${BACK}</b> 拍`
+    :`先聽 <b class="num">${R.base}</b> 拍，在第 <b class="num" style="color:var(--yel)">${R.n}</b> 拍敲下`;
   let h='';
   for(let i=1;i<=R.n;i++){
-    const cls=['cell',i<=R.base?'base':'gap',(i-1)%R.meter===0?'bar1':'',i===R.n?'target':''].join(' ');
-    h+=`<div class="${cls}" id="c${i}">${i===R.n||i<=R.base?i:'·'}</div>`;
+    const heard=i<=R.base||(R.kind==='cont'&&i>=R.ret);
+    const tgt=R.kind==='cont'?i>=R.ret:i===R.n;
+    const cls=['cell',heard?'base':'gap',(i-1)%R.meter===0?'bar1':'',tgt?'target':''].join(' ');
+    h+=`<div class="${cls}" id="c${i}">${heard||tgt?i:'·'}</div>`;
   }
   $('cells').innerHTML=h;
+  $('legend').classList.remove('show');
 }
 function renderStats(){
   $('sRound').textContent=Math.min(state.round,ROUNDS)+' / '+ROUNDS;
   $('sTotal').textContent=state.total;
-  const b=store.get('dc-best-'+state.diff,null);$('sBest').textContent=b==null?'–':b;
-  for(const b of document.querySelectorAll('.seg button'))b.setAttribute('aria-pressed',b.dataset.d===state.diff);
+  const b=store.get(bestKey(),null);$('sBest').textContent=b==null?'–':b;
+  for(const b of document.querySelectorAll('[data-d]'))b.setAttribute('aria-pressed',b.dataset.d===state.diff);
+  for(const b of document.querySelectorAll('[data-m]'))b.setAttribute('aria-pressed',b.dataset.m===state.mode);
+  $('sub').textContent=MODES[state.mode].sub;
+  $('hCol').textContent=state.mode==='cont'?'消失':'目標拍';
   let h='';
   for(let i=1;i<=ROUNDS;i++){
     const r=state.history[i-1],cur=!r&&i===state.round,P=NX||R;
-    h+=`<li class="${r?'done':cur?'cur':'lock'}"><b>第 ${i} 關</b>${r?`<span class="num">${r.pts}</span>`:cur&&P?`<span>${P.bpm} BPM · 第 ${P.n} 拍</span>`:`<span>${['暖身','入門','加長','變速','魔王'][i-1]}</span>`}</li>`;
+    h+=`<li class="${r?'done':cur?'cur':'lock'}"><b>第 ${i} 關</b>${r?`<span class="num">${r.pts}</span>`:cur&&P?`<span>${P.bpm} BPM · ${P.kind==='cont'?'消失 '+P.gap+' 拍':'第 '+P.n+' 拍'}</span>`:`<span>${['暖身','入門','加長','變速','魔王'][i-1]}</span>`}</li>`;
   }
   $('stages').innerHTML=h;
 }
 function renderOver(){
-  const best=store.get('dc-best-'+state.diff,null),[,rk,msg]=RANKS.find(r=>state.total>=r[0]);
-  $('over').innerHTML=`<b>${DIFF[state.diff].name}模式 · 闖關完成</b><div class="tot"><span class="num">${state.total}</span><span>/ ${ROUNDS*100} 分</span><span class="rank">${rk}</span></div><p>${msg}${state.newBest?' 新紀錄！':best!=null?' 最佳 '+best+' 分。':''}</p>`;
+  const best=store.get(bestKey(),null),[,rk,msg]=RANKS.find(r=>state.total>=r[0]);
+  $('over').innerHTML=`<b>${MODES[state.mode].name} · ${DIFF[state.diff].name} · 闖關完成</b><div class="tot"><span class="num">${state.total}</span><span>/ ${ROUNDS*100} 分</span><span class="rank">${rk}</span></div><p>${msg}${state.newBest?' 新紀錄！':best!=null?' 最佳 '+best+' 分。':''}</p>`;
   $('over').classList.add('show');
 }
 function renderHist(){
-  $('hist').innerHTML=state.history.length?state.history.map((h,i)=>`<tr><td>${i+1}</td><td>${h.bpm}</td><td>第 ${h.n} 拍</td><td class="${h.ms==null?'':h.ms<0?'early':'late'}">${h.ms==null?'沒敲':(h.ms>0?'+':'')+h.ms+' ms'}</td><td><b>${h.pts}</b></td></tr>`).join(''):'<tr><td colspan="5" class="mut" style="text-align:left">每一關的成績會列在這裡。</td></tr>';
+  $('hist').innerHTML=state.history.length?state.history.map((h,i)=>`<tr><td>${i+1}</td><td>${h.bpm}</td><td>${h.gap!=null?h.gap+' 拍':'第 '+h.n+' 拍'}</td><td class="${h.ms==null?'':h.ms<0?'early':'late'}">${h.ms==null?'沒敲':sgn(h.ms)+' ms'}</td><td><b>${h.pts}</b></td></tr>`).join(''):'<tr><td colspan="5" class="mut" style="text-align:left">每一關的成績會列在這裡。</td></tr>';
+}
+function resetCard(){
+  $('rTitle').textContent='上一關的結果';$('rMs').textContent='–';$('rGrade').textContent='還沒開始';$('rGrade').style.color='inherit';
+  $('rDetail').textContent=MODES[state.mode].detail;$('mk').style.opacity=0;
 }
 
 function start(){
@@ -272,22 +314,25 @@ function start(){
   R=NX||(R&&R.phase==='ready'?R:newRound());NX=null;
   renderLane();renderStats();
   R.t0=ctx.currentTime+0.7;
-  for(let i=1;i<=R.base;i++)click(R.t0+(i-1)*R.iv,(i-1)%R.meter===0);
+  for(let i=1;i<=R.n;i++)if(i<=R.base||(R.kind==='cont'&&i>=R.ret))click(beatT(i));
   R.phase='listen';
-  $('go').disabled=true;$('padMsg').textContent='仔細聽…';
+  $('go').disabled=true;$('padMsg').textContent=R.kind==='cont'?'跟著拍子打！':'仔細聽…';
   cancelAnimationFrame(raf);raf=requestAnimationFrame(loop);
 }
 function beatT(i){return R.t0+(i-1)*R.iv}
 function loop(){
   if(!R)return;
-  const now=heardTime(performance.now()),prac=$('practice').checked;
+  const now=heardTime(performance.now()),prac=$('practice').checked,cont=R.kind==='cont';
   for(let i=1;i<=R.n;i++){
     const t=beatT(i),on=now>=t&&now<t+Math.min(0.12,R.iv*0.4);
-    const show=i<=R.base||prac||(R.phase==='done'&&i===R.n);
+    const show=i<=R.base||prac||(cont?i>=R.ret:R.phase==='done'&&i===R.n);
     $('c'+i).classList.toggle('on',on&&show);
   }
-  if(R.phase==='listen'&&now>beatT(R.base)+R.iv*0.4){R.phase='wait';$('padMsg').textContent='數拍子…\n在第 '+R.n+' 拍敲！'}
-  if(R.phase==='wait'&&now>beatT(R.n)+Math.max(R.iv*1.5,0.8))finish(null);
+  if(R.phase==='listen'&&now>beatT(R.base)+R.iv*0.4){R.phase='wait';$('padMsg').textContent=cont?'節拍消失了\n繼續打！':'數拍子…\n在第 '+R.n+' 拍敲！'}
+  if(cont){
+    if(R.phase==='wait'&&now>=beatT(R.ret)-0.03){R.phase='back';$('padMsg').textContent='節拍回來了\n接上了嗎？'}
+    if(R.phase==='back'&&now>beatT(R.n)+R.iv*0.6)finishCont();
+  }else if(R.phase==='wait'&&now>beatT(R.n)+Math.max(R.iv*1.5,0.8))finish(null);
   if(R.phase!=='idle')raf=requestAnimationFrame(loop);
 }
 function hit(perf){
@@ -296,64 +341,120 @@ function hit(perf){
   const pad=$('pad');pad.classList.remove('hitfx');void pad.offsetWidth;pad.classList.add('hitfx');
   const rp=$('ripple');
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&rp.animate)rp.animate([{r:10,strokeWidth:8,opacity:.9},{r:78,strokeWidth:1,opacity:0}],{duration:380,easing:'ease-out'});
-  if(!R||R.phase!=='wait')return;
+  if(!R)return;
   const calib=(+$('calib').value||0)/1000;
   const t=heardTime(perf)-calib;
+  if(R.kind==='cont'){
+    if(!['listen','wait','back'].includes(R.phase))return;
+    /* each tap counts for the nearest beat; keep the closest tap per beat */
+    const i=Math.round((t-R.t0)/R.iv)+1;
+    if(i<1||i>R.n)return;
+    const e=t-beatT(i);
+    if(R.err[i]==null||Math.abs(e)<Math.abs(R.err[i]))R.err[i]=e;
+    return;
+  }
+  if(R.phase!=='wait')return;
   const tgt=beatT(R.n);
-  if(tgt>ctx.currentTime+0.02)click(tgt,false,'ref');
+  if(tgt>ctx.currentTime+0.02)click(tgt,'ref');
   finish(t-tgt);
+}
+const beatPts=(dt,half)=>dt==null?0:Math.round(100*Math.max(0,1-Math.abs(dt)/half)**1.3);
+const gradeOf=(ms,half)=>{const a=ms==null?Infinity:Math.abs(ms);return ms==null?'沒有敲到':a<=20?'完美！':a<=50?'很準':a<=100?'不錯':a<half*1000?(ms<0?'太早了':'太晚了'):'差了半拍以上'};
+function showResult(pts,ms,title,grade,detail){
+  const half=R.iv/2;
+  $('rTitle').textContent=title;
+  $('rMs').textContent=ms==null?'–':sgn(ms)+' ms';
+  $('rGrade').textContent=grade+'  +'+pts;
+  $('rGrade').style.color=pts>=70?'var(--ok)':pts>=30?'inherit':'var(--bad)';
+  $('rDetail').textContent=detail;
+  const mk=$('mk');mk.style.opacity=ms==null?0:1;mk.style.left=(50+Math.max(-1,Math.min(1,ms==null?0:ms/1000/half))*50)+'%';
 }
 function finish(dt){
   R.phase='done';
   const half=R.iv/2,ms=dt==null?null:Math.round(dt*1000);
-  const r=dt==null?1:Math.abs(dt)/half;
-  const pts=Math.round(100*Math.max(0,1-r)**1.3);
-  const a=ms==null?Infinity:Math.abs(ms);
-  const grade=ms==null?'沒有敲到':a<=20?'完美！':a<=50?'很準':a<=100?'不錯':r<1?(ms<0?'太早了':'太晚了'):'差了半拍以上';
-  state.total+=pts;state.history.push({bpm:R.bpm,n:R.n,ms,pts});
-  $('rTitle').textContent='第 '+state.round+' 關 · '+R.bpm+' BPM · 第 '+R.n+' 拍';
-  $('rMs').textContent=ms==null?'–':(ms>0?'+':'')+ms+' ms';
-  $('rGrade').textContent=grade+'  +'+pts;
-  $('rGrade').style.color=pts>=70?'var(--ok)':pts>=30?'inherit':'var(--bad)';
+  const pts=beatPts(dt==null?half:dt,half);
   const beats=dt==null?0:dt/R.iv;
-  $('rDetail').textContent=ms==null?'目標時間過了還沒敲。下一關跟著心裡的拍子數下去。':
-    `${ms<0?'早':'晚'}了 ${Math.abs(beats).toFixed(2)} 拍（一拍是 ${Math.round(R.iv*1000)} ms）。${ms<0?'你的內在節拍偏快，空白時慢一點數。':ms>0?'你的內在節拍偏慢，空白時別拖。':''}`;
-  const mk=$('mk');mk.style.opacity=dt==null?0:1;mk.style.left=(50+Math.max(-1,Math.min(1,dt==null?0:dt/half))*50)+'%';
+  showResult(pts,ms,'第 '+state.round+' 關 · '+R.bpm+' BPM · 第 '+R.n+' 拍',gradeOf(ms,half),
+    ms==null?'目標時間過了還沒敲。下一關跟著心裡的拍子數下去。':
+    `${ms<0?'早':'晚'}了 ${Math.abs(beats).toFixed(2)} 拍（一拍是 ${Math.round(R.iv*1000)} ms）。${ms<0?'你的內在節拍偏快，空白時慢一點數。':ms>0?'你的內在節拍偏慢，空白時別拖。':''}`);
   const hc=$('c'+R.n);if(hc)hc.classList.add('hit');
   for(let i=R.base+1;i<R.n;i++)$('c'+i).textContent=i;
+  endRound(pts,{bpm:R.bpm,n:R.n,ms,pts});
+}
+function finishCont(){
+  R.phase='done';
+  const half=R.iv/2,E=R.err;
+  /* paint every beat with how far the tap was */
+  for(let i=1;i<=R.n;i++){
+    const c=$('c'+i),e=E[i];
+    if(e==null){c.classList.add('rmiss');c.innerHTML=i>R.base&&i<R.ret?'×':`${i}<small>×</small>`;continue}
+    const ms=Math.round(e*1000);
+    c.classList.add(Math.abs(ms)<=40?'rok':ms<0?'rearly':'rlate');
+    c.innerHTML=`${i}<small>${sgn(ms)}</small>`;
+  }
+  $('legend').classList.add('show');
+  const gapIdx=[];for(let i=R.base+1;i<R.ret;i++)gapIdx.push(i);
+  const gapPts=gapIdx.reduce((s,i)=>s+beatPts(E[i],half),0)/gapIdx.length;
+  const first=E[R.ret],ms=first==null?null:Math.round(first*1000);
+  const firstPts=beatPts(first,half);
+  const pts=Math.round(firstPts*0.5+gapPts*0.5);
+  const hitN=gapIdx.filter(i=>E[i]!=null).length;
+  const tail=gapIdx.slice(-3).map(i=>E[i]).filter(e=>e!=null);
+  const drift=tail.length?Math.round(tail.reduce((a,b)=>a+b,0)/tail.length*1000):null;
+  let detail=`消失的 ${R.gap} 拍裡打到 ${hitN} 拍（穩定度 ${Math.round(gapPts)} 分）。`;
+  if(drift!=null)detail+=`空白快結束時平均${drift<0?'早':'晚'} ${Math.abs(drift)} ms，`+(Math.abs(drift)<=40?'幾乎沒跑掉。':drift<0?'你越打越快，空白時穩住別趕。':'你越打越慢，空白時別拖。');
+  detail+=ms==null?' 節拍回來的第一拍沒打到。':` 回來的第一拍${Math.abs(ms)<=40?'完美接上':ms<0?'搶快了':'慢了'}（一拍是 ${Math.round(R.iv*1000)} ms）。`;
+  showResult(pts,ms,'第 '+state.round+' 關 · '+R.bpm+' BPM · 消失 '+R.gap+' 拍',ms==null?'沒接上':Math.abs(ms)<=40?'接上了！':gradeOf(ms,half),detail);
+  endRound(pts,{bpm:R.bpm,gap:R.gap,ms,pts});
+}
+function endRound(pts,entry){
+  state.total+=pts;state.history.push(entry);
   renderHist();
   state.round++;
   if(state.round>ROUNDS){
-    const best=store.get('dc-best-'+state.diff,null),nb=best==null||state.total>best;
-    if(nb)store.set('dc-best-'+state.diff,state.total);
+    const best=store.get(bestKey(),null),nb=best==null||state.total>best;
+    if(nb)store.set(bestKey(),state.total);
     state.newBest=nb;renderOver();
     $('go').textContent='再玩一次';$('padMsg').textContent=state.total+' 分';
   }else{$('go').textContent='下一關';$('padMsg').textContent=pts>=70?'漂亮！':'再來';}
   $('go').disabled=false;
-  renderStats();
   NX=state.round<=ROUNDS?newRound():null;renderStats();
+  R.endAt=performance.now();
   setTimeout(()=>{if(R&&R.phase==='done'){R.phase='idle'}},800);
 }
 
 $('pad').addEventListener('pointerdown',e=>{e.preventDefault();audio();hit(e.timeStamp)});
-$('pad').addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter')e.preventDefault()});
 $('go').addEventListener('click',start);
-document.addEventListener('keydown',e=>{
-  if(e.repeat||e.target.tagName==='INPUT')return;
-  if(e.code==='Space'||e.code==='KeyJ'||e.code==='KeyF'){e.preventDefault();audio();hit(e.timeStamp)}
-  else if(e.key==='Enter'&&!$('go').disabled){e.preventDefault();start()}
-});
-for(const b of document.querySelectorAll('.seg button'))b.addEventListener('click',()=>{
-  if(R&&(R.phase==='listen'||R.phase==='wait'))return;
-  state.diff=b.dataset.d;state.round=1;state.total=0;state.history=[];state.newBest=false;NX=null;renderHist();$('over').classList.remove('show');$('go').textContent='開始';
-  R=newRound();renderLane();renderStats();
-});
+/* keyboard: Space / J / F hit the drum wherever focus is (except while typing a number).
+   Space also starts the next round when nothing is playing and the last round ended > 1.5 s ago. */
+const isSpace=e=>e.code==='Space'||e.key===' '||e.key==='Spacebar'||e.keyCode===32;
+const typing=e=>e.target.tagName==='INPUT'&&e.target.type!=='checkbox';
+window.addEventListener('keydown',e=>{
+  if(typing(e))return;
+  const sp=isSpace(e);
+  if(sp||e.key==='Enter')e.preventDefault();          /* no page scroll, no button/checkbox activation */
+  if(e.repeat)return;
+  const idle=!R||R.phase==='ready'||(R.phase==='idle'||R.phase==='done')&&performance.now()-(R.endAt||0)>1500;
+  if(sp&&idle&&!$('go').disabled){start();return}
+  if(sp||e.code==='KeyJ'||e.code==='KeyF'){audio();hit(e.timeStamp)}
+  else if(e.key==='Enter'&&!$('go').disabled)start();
+},true);
+window.addEventListener('keyup',e=>{if(!typing(e)&&isSpace(e))e.preventDefault()},true);
+/* don't leave focus on a button so Space can't re-press it */
+for(const b of document.querySelectorAll('button,#practice'))b.addEventListener('click',()=>b.blur());
+function reset(){
+  if(R&&['listen','wait','back'].includes(R.phase))return false;
+  state.round=1;state.total=0;state.history=[];state.newBest=false;NX=null;renderHist();$('over').classList.remove('show');$('go').textContent='開始';$('padMsg').textContent='按「開始」';
+  R=newRound();renderLane();renderStats();resetCard();return true;
+}
+for(const b of document.querySelectorAll('[data-d]'))b.addEventListener('click',()=>{if(R&&['listen','wait','back'].includes(R.phase))return;state.diff=b.dataset.d;reset()});
+for(const b of document.querySelectorAll('[data-m]'))b.addEventListener('click',()=>{if(R&&['listen','wait','back'].includes(R.phase))return;state.mode=b.dataset.m;reset()});
 $('calib').value=store.get('dc-calib',0);
 $('calib').addEventListener('change',()=>store.set('dc-calib',+$('calib').value||0));
 
 function boot(d){
-  if(d&&d.history){state=Object.assign(state,d);renderHist();if(state.round>1&&state.round<=ROUNDS)$('go').textContent='下一關';if(state.round>ROUNDS){renderOver();$('go').textContent='再玩一次'}}
-  R=newRound();renderLane();renderStats();
+  if(d&&d.history){state=Object.assign(state,d);if(!MODES[state.mode])state.mode='single';renderHist();if(state.round>1&&state.round<=ROUNDS)$('go').textContent='下一關';if(state.round>ROUNDS){renderOver();$('go').textContent='再玩一次'}}
+  R=newRound();renderLane();renderStats();resetCard();
 }
 window.claude?.hot?.snapshot?.(()=>state);
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
